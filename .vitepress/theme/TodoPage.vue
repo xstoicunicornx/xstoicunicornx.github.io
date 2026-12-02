@@ -8,9 +8,12 @@ const saved = useSavedTodo()
 
 <template>
   <section class="todo-page">
-    <div class="todo-head">
+    <div class="page-head">
       <h1 class="page-title">Todo</h1>
-      <button type="button" class="action-button" @click="openTodo">Edit</button>
+      <div class="page-actions">
+        <button type="button" class="action-button" @click="openTodo('add')">Add</button>
+        <button type="button" class="action-button" @click="openTodo('edit')">Edit</button>
+      </div>
     </div>
 
     <template v-if="saved !== null">

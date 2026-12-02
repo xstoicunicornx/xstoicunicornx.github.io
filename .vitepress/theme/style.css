@@ -127,7 +127,11 @@ a {
 }
 
 .project {
+  --chip: 1.65rem;
   position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
   padding: 1rem 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -142,6 +146,9 @@ a {
 }
 
 .project-name {
+  flex-shrink: 0;
+  /* Matches the chip height so the title lines up with the first row of repos. */
+  line-height: var(--chip);
   color: inherit;
   font-size: 1.05rem;
   font-weight: 500;
@@ -156,14 +163,16 @@ a {
   border-radius: inherit;
 }
 
-/* One line of repo links; the rest show while the card is hovered or focused. */
+/* One line of repo links beside the title; the rest show while the card is
+   hovered or focused. */
 .project-repos {
-  --chip: 1.65rem;
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: 0.4rem;
+  min-width: 0;
   max-height: var(--chip);
-  margin: 0.6rem 0 0;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   list-style: none;
@@ -798,19 +807,29 @@ a {
   font-size: 0.85em;
 }
 
-/* todo page */
+/* A page title with buttons on its right, on the todo and item pages.
+   Baseline alignment keeps the buttons on the first line of a long title. */
 
-.todo-head {
+.page-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
 }
 
-.todo-head .page-title {
+.page-head .page-title {
+  min-width: 0;
   margin: 0;
 }
+
+.page-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.4rem;
+}
+
+/* todo page */
 
 .todo-text {
   margin: 0;

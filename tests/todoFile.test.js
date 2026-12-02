@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { todoBody, withTodoBody } from '../.vitepress/theme/todoFile.js'
+import { appendTodoItem, todoBody, withTodoBody } from '../.vitepress/theme/todoFile.js'
 
 const head = '---\nlayout: todo\ntitle: Todo\n---\n'
 
@@ -17,4 +17,10 @@ test('withTodoBody keeps the frontmatter and replaces the body', () => {
 
 test('withTodoBody restores missing frontmatter', () => {
   assert.equal(withTodoBody('- old', '- new'), `${head}\n- new\n`)
+})
+
+test('appendTodoItem adds one bullet at the end', () => {
+  assert.equal(appendTodoItem('- a\n- b\n\n', '  c '), '- a\n- b\n- c')
+  assert.equal(appendTodoItem('', 'first'), '- first')
+  assert.equal(withTodoBody(head, appendTodoItem(todoBody(head), 'x')), `${head}\n- x\n`)
 })

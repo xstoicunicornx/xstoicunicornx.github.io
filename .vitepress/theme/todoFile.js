@@ -11,6 +11,13 @@ export function todoBody(text) {
   return splitFrontmatter(text).body.trim()
 }
 
+// Adds one bullet to the end of the list.
+export function appendTodoItem(body, item) {
+  const bullet = `- ${item.trim()}`
+  const trimmed = body.trim()
+  return trimmed ? `${trimmed}\n${bullet}` : bullet
+}
+
 // Replaces the body of the file, keeping its frontmatter.
 export function withTodoBody(text, body) {
   const head = splitFrontmatter(text).head ?? DEFAULT_HEAD

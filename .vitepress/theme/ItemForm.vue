@@ -1,8 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import { data } from './content.data.js'
 import { STATUSES, STATUS_LABELS, TYPES } from './constants.js'
 import { repoFromLinks } from './itemFile.js'
+import { token } from './github.js'
+import { loadRef, parseRef } from './githubRefs.js'
+import { projectForRepo } from './repos.js'
 
 // The parent owns `form` (see fieldsToForm) and handles submit.
 const props = defineProps({
@@ -21,17 +24,45 @@ const repoOptions = computed(() => {
   return props.form.repo && !repos.includes(props.form.repo) ? [props.form.repo, ...repos] : repos
 })
 
-// Picking a project or pasting a PR or issue URL fills in the repo, which
-// can then be changed by hand. These run on input only, so loading an
-// existing item into the form keeps its saved repo.
+// Picking a project fills in its main repo. Pasting a PR or issue URL fills
+// in the repo, the project that repo belongs to, and the title if it is
+// blank. All of these can then be changed by hand. They run on input only,
+// so loading an existing item into the form keeps its saved values.
 function onProjectChange() {
   props.form.repo = project.value?.repo ?? ''
 }
 
-function onLinkInput() {
+function onLinkInput(field) {
   const repo = repoFromLinks(props.form.pr.trim(), props.form.issue.trim())
-  if (repo) props.form.repo = repo
+  if (repo) {
+    const slug = projectForRepo(data.projects, repo)
+    if (slug) props.form.project = slug
+    props.form.repo = repo
+  }
+  fillTitle(field)
 }
+
+// The title is fetched from GitHub a moment after the link stops changing,
+// so typing a URL by hand does not fetch every partial number along the way.
+// A title filled in this way counts as blank, so a corrected link replaces it.
+let autoTitle = null
+let timer
+
+function fillTitle(field) {
+  clearTimeout(timer)
+  const url = props.form[field].trim()
+  const ref = parseRef(url)
+  if (!ref) return
+  timer = setTimeout(async () => {
+    const info = await loadRef(token.value, ref)
+    const title = props.form.title.trim()
+    if (!info || props.form[field].trim() !== url) return
+    if (title && title !== autoTitle) return
+    props.form.title = autoTitle = info.title
+  }, 400)
+}
+
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
@@ -66,12 +97,12 @@ function onLinkInput() {
 
     <label>
       <span>Issue</span>
-      <input v-model="form.issue" type="url" placeholder="https://" @input="onLinkInput" />
+      <input v-model="form.issue" type="url" placeholder="https://" @input="onLinkInput('issue')" />
     </label>
 
     <label>
       <span>PR</span>
-      <input v-model="form.pr" type="url" placeholder="https://" @input="onLinkInput" />
+      <input v-model="form.pr" type="url" placeholder="https://" @input="onLinkInput('pr')" />
     </label>
 
     <label>
