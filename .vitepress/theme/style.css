@@ -129,9 +129,13 @@ a {
 .project {
   --chip: 1.65rem;
   position: relative;
+  /* The title and repo links wrap together like a line of text. Collapsed,
+     the card shows one row; the rest show while it is hovered or focused. */
   display: flex;
-  align-items: flex-start;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  max-height: calc(var(--chip) + 2rem + 2px);
+  overflow: hidden;
   padding: 1rem 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -141,13 +145,14 @@ a {
 
 .project:hover,
 .project:focus-within {
+  max-height: none;
   background: var(--surface-hover);
   border-color: var(--accent);
 }
 
 .project-name {
-  flex-shrink: 0;
-  /* Matches the chip height so the title lines up with the first row of repos. */
+  margin-right: 0.4rem;
+  /* Matches the chip height so the title lines up with the repos. */
   line-height: var(--chip);
   color: inherit;
   font-size: 1.05rem;
@@ -163,24 +168,11 @@ a {
   border-radius: inherit;
 }
 
-/* One line of repo links beside the title; the rest show while the card is
-   hovered or focused. */
-.project-repos {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  min-width: 0;
-  max-height: var(--chip);
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-}
-
-.project:hover .project-repos,
-.project:focus-within .project-repos {
-  max-height: none;
+/* The list's items join the card's row directly, so wrapped repos start at
+   the card's left edge rather than under the first repo. */
+.project-repos,
+.project-repos > li {
+  display: contents;
 }
 
 .project-repos .repo-link {

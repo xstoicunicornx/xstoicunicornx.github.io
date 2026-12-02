@@ -5,6 +5,7 @@ import { data } from './content.data.js'
 import { useItems } from './localChanges.js'
 import { loadToken } from './github.js'
 import { openToken } from './dialogs.js'
+import BackLink from './BackLink.vue'
 import Home from './Home.vue'
 import ProjectTitle from './ProjectTitle.vue'
 import ProjectRepos from './ProjectRepos.vue'
@@ -34,6 +35,14 @@ const item = computed(() => {
 
 const isHome = computed(() => frontmatter.value.layout === 'home')
 
+// Archived items are not listed on their project page, so they go back to the archive.
+const itemBack = computed(() => {
+  if (!item.value) return null
+  if (item.value.archived) return { href: '/archive', label: 'Archive' }
+  const project = data.projects.find((p) => p.slug === item.value.project)
+  return { href: `/projects/${item.value.project}`, label: project?.name ?? item.value.project }
+})
+
 const currentProject = computed(() => projectSlug.value ?? item.value?.project ?? '')
 </script>
 
@@ -45,20 +54,10 @@ const currentProject = computed(() => projectSlug.value ?? item.value?.project ?
         {{ site.title }}
       </a>
       <template v-else-if="projectSlug">
-        <a class="back-link" :href="withBase('/')" aria-label="Back to home" title="Back to home">
-          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
-            <path
-              d="M10 3L5 8l5 5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </a>
+        <BackLink href="/" label="home" />
         <ProjectTitle :project="projectSlug" />
       </template>
+      <BackLink v-else-if="itemBack" :href="itemBack.href" :label="itemBack.label" />
       <NewItemButton :project="currentProject" />
     </header>
 
