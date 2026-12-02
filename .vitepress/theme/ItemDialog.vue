@@ -35,13 +35,15 @@ watch(itemDialog, (state) => {
   if (state?.mode === 'new') {
     const date = today()
     base.value = { status: null, repo: null, created: date, activated: null, completed: null, cancelled: null }
+    const project = slugs.includes(state.project) ? state.project : slugs[0] ?? ''
     Object.assign(form, {
       title: '',
-      project: slugs.includes(state.project) ? state.project : slugs[0] ?? '',
+      project,
       type: TYPES[0],
       status: 'todo',
       issue: '',
       pr: '',
+      repo: data.projects.find((p) => p.slug === project)?.repo ?? '',
       links: '',
       description: ''
     })

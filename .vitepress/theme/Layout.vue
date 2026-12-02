@@ -11,9 +11,11 @@ import ProjectRepos from './ProjectRepos.vue'
 import ProjectItems from './ProjectItems.vue'
 import ItemPage from './ItemPage.vue'
 import ArchivePage from './ArchivePage.vue'
+import TodoPage from './TodoPage.vue'
 import NewItemButton from './NewItemButton.vue'
 import ItemDialog from './ItemDialog.vue'
 import TokenDialog from './TokenDialog.vue'
+import TodoDialog from './TodoDialog.vue'
 import Toast from './Toast.vue'
 
 const { site, frontmatter, page } = useData()
@@ -67,6 +69,7 @@ const currentProject = computed(() => projectSlug.value ?? item.value?.project ?
       </div>
       <Home v-else-if="frontmatter.layout === 'home'" />
       <ArchivePage v-else-if="frontmatter.layout === 'archive'" />
+      <TodoPage v-else-if="frontmatter.layout === 'todo'" />
       <ItemPage v-else-if="item" :item="item" />
       <template v-else>
         <ProjectRepos v-if="projectSlug" />
@@ -79,12 +82,14 @@ const currentProject = computed(() => projectSlug.value ?? item.value?.project ?
 
     <footer class="site-footer">
       <a v-if="!isHome" :href="withBase('/')">Home</a>
+      <a :href="withBase('/todo')">Todo</a>
       <a :href="withBase('/archive')">Archive</a>
       <button type="button" class="link-button" @click="openToken">Token</button>
     </footer>
 
     <ItemDialog />
     <TokenDialog />
+    <TodoDialog />
     <Toast />
   </div>
 </template>

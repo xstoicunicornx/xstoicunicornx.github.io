@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { load as loadYaml } from 'js-yaml'
+import { splitFrontmatter } from './frontmatter.js'
 import { parseItemFile } from './itemFile.js'
 import { validateItem } from './validate.js'
 
@@ -8,15 +10,17 @@ export default {
   watch: [
     '../../data/order.json',
     '../../data/projects/*.json',
+    '../../projects/*.md',
     '../../items/*.md',
     '../../items/archive/*.md'
   ],
   load(files) {
     const orderFile = files.find((file) => path.basename(file) === 'order.json')
     const projectFiles = files.filter((file) => file !== orderFile && file.endsWith('.json'))
-    const itemFiles = files.filter((file) => file.endsWith('.md'))
+    const pageFiles = files.filter((file) => /(?:^|\/)projects\/[^/]+\.md$/.test(file))
+    const itemFiles = files.filter((file) => /(?:^|\/)items\/(?:archive\/)?[^/]+\.md$/.test(file))
 
-    const projects = loadProjects(orderFile, projectFiles)
+    const projects = loadProjects(orderFile, projectFiles, pageFiles)
     const slugs = projects.map((project) => project.slug)
     const items = itemFiles.map((file) => loadItem(file, slugs))
 
@@ -34,8 +38,10 @@ export default {
 }
 
 // Projects appear in the order listed in data/order.json.
-// Any project missing from that list goes at the end.
-function loadProjects(orderFile, projectFiles) {
+// Any project missing from that list goes at the end. Each project also gets
+// the org and repos from its projects/<slug>.md page, which the build checks
+// separately (see validateProjectPage).
+function loadProjects(orderFile, projectFiles, pageFiles) {
   const order = JSON.parse(fs.readFileSync(orderFile, 'utf-8'))
   const rank = (slug) => {
     const i = order.indexOf(slug)
@@ -44,8 +50,11 @@ function loadProjects(orderFile, projectFiles) {
 
   return projectFiles
     .map((file) => {
+      const slug = path.basename(file, '.json')
       const project = JSON.parse(fs.readFileSync(file, 'utf-8'))
-      return { slug: path.basename(file, '.json'), ...project }
+      const page = pageFiles.find((f) => path.basename(f, '.md') === slug)
+      const fm = page ? loadYaml(splitFrontmatter(fs.readFileSync(page, 'utf-8')).yaml ?? '') ?? {} : {}
+      return { slug, ...project, org: fm.org ?? null, repo: fm.repo ?? null, repos: fm.repos ?? [] }
     })
     .sort((a, b) => rank(a.slug) - rank(b.slug))
 }

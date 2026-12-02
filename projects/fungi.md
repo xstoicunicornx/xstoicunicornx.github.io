@@ -1,5 +1,7 @@
 ---
 org: fungi-protocol
 repo: fungi-protocol/fungi
-repos: []
+repos:
+  - fungi-protocol/docs
+  - fungi-protocol/hartig
 ---

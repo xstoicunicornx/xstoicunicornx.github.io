@@ -51,7 +51,7 @@ test('new item form trims input and sets created and status dates', () => {
   const base = { status: null, repo: null, created: '2026-12-01', activated: null, completed: null, cancelled: null }
   const form = {
     title: ' t ', project: 'ldk', type: 'review', status: 'active',
-    issue: ' ', pr: '', links: ' https://x \n\n', description: ''
+    issue: ' ', pr: '', repo: '', links: ' https://x \n\n', description: ''
   }
   assert.deepEqual(formToFields(form, base, '2026-12-01'), {
     status: 'active', created: '2026-12-01', activated: '2026-12-01', completed: null, cancelled: null,
@@ -73,17 +73,24 @@ test('repo prefers the PR link over the issue link', () => {
   assert.equal(repoFromLinks('https://example.com/x', 'https://github.com/i/r/issues/2'), 'i/r')
 })
 
-test('saving the form recomputes repo', () => {
-  const fields = { ...baseFields, pr: 'https://github.com/p/r/pull/1', issue: 'https://github.com/i/r/issues/2', repo: 'p/r' }
+test('the form repo is saved as chosen, even when it differs from the links', () => {
+  const fields = { ...baseFields, pr: 'https://github.com/p/r/pull/1', repo: 'p/r' }
   const form = fieldsToForm(fields, '')
-  assert.equal(formToFields({ ...form, pr: '' }, fields, '2026-12-01').repo, 'i/r')
-  assert.equal(formToFields({ ...form, pr: '', issue: '' }, fields, '2026-12-01').repo, null)
+  assert.equal(form.repo, 'p/r')
+  assert.equal(formToFields({ ...form, repo: 'o/other' }, fields, '2026-12-01').repo, 'o/other')
+  assert.equal(formToFields({ ...form, repo: ' ' }, fields, '2026-12-01').repo, null)
 })
 
 test('files without a repo line derive it from the links', () => {
   const text = renderItemFile({ ...baseFields, pr: 'https://github.com/p/r/pull/1', repo: 'p/r' }, '')
   assert.match(text, /^repo: "p\/r"$/m)
   assert.equal(parseItemFile(text.replace(/^repo:.*\n/m, '')).fields.repo, 'p/r')
+})
+
+test('an empty repo line stays empty even with a PR link', () => {
+  const text = renderItemFile({ ...baseFields, pr: 'https://github.com/p/r/pull/1', repo: null }, '')
+  assert.match(text, /^repo:$/m)
+  assert.equal(parseItemFile(text).fields.repo, null)
 })
 
 test('validateItem', () => {

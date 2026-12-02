@@ -27,19 +27,25 @@ async function readCurrent(gh, item) {
   return { ...file, ...parsed }
 }
 
+async function writeStatus(gh, item, current, status) {
+  const fields = withStatus(current.fields, status, today())
+  const result = await updateFile(
+    gh.token, gh.repo, gh.branch, item.file,
+    renderItemFile(fields, current.description), current.sha,
+    `Move item ${item.id} to ${status}: ${fields.title}`
+  )
+  return { ...result, text: `Moved item ${item.id} to ${status}.`, item: { ...item, ...fields } }
+}
+
+// Moves the item straight to any status, skipping the ones in between.
+export async function setItemStatus(gh, item, status) {
+  return writeStatus(gh, item, await readCurrent(gh, item), status)
+}
+
 export async function advanceItem(gh, item) {
   const current = await readCurrent(gh, item)
   const next = NEXT_STATUS[item.status]
-
-  if (next) {
-    const fields = withStatus(current.fields, next, today())
-    const result = await updateFile(
-      gh.token, gh.repo, gh.branch, item.file,
-      renderItemFile(fields, current.description), current.sha,
-      `Move item ${item.id} to ${next}: ${fields.title}`
-    )
-    return { ...result, text: `Moved item ${item.id} to ${next}.`, item: { ...item, ...fields } }
-  }
+  if (next) return writeStatus(gh, item, current, next)
 
   const to = `items/archive/${item.id}.md`
   const result = await moveFile(

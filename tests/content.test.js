@@ -7,7 +7,7 @@ import loader from '../.vitepress/theme/content.data.js'
 import { fileFor } from './helpers.js'
 
 // Builds a throwaway site folder and runs the build-time loader on it.
-function load(items, order = ['payjoin', 'ldk']) {
+function load(items, order = ['payjoin', 'ldk'], pages = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'))
   const write = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
@@ -19,6 +19,7 @@ function load(items, order = ['payjoin', 'ldk']) {
       write('data/order.json', JSON.stringify(order)),
       write('data/projects/ldk.json', '{ "name": "LDK" }'),
       write('data/projects/payjoin.json', '{ "name": "payjoin" }'),
+      ...Object.entries(pages).map(([slug, text]) => write(`projects/${slug}.md`, text)),
       ...Object.entries(items).map(([rel, text]) => write(rel, text))
     ]
     return loader.load(files)
@@ -30,6 +31,15 @@ function load(items, order = ['payjoin', 'ldk']) {
 test('projects follow order.json, unlisted ones go last', () => {
   assert.deepEqual(load({}).projects.map((p) => p.slug), ['payjoin', 'ldk'])
   assert.deepEqual(load({}, ['ldk']).projects.map((p) => p.slug), ['ldk', 'payjoin'])
+})
+
+test('projects get org and repos from their page', () => {
+  const page = '---\norg: payjoin\nrepo: payjoin/rust-payjoin\nrepos:\n  - payjoin/cli\n---\n'
+  const [payjoin, ldk] = load({}, undefined, { payjoin: page }).projects
+  assert.deepEqual(payjoin, {
+    slug: 'payjoin', name: 'payjoin', org: 'payjoin', repo: 'payjoin/rust-payjoin', repos: ['payjoin/cli']
+  })
+  assert.deepEqual(ldk, { slug: 'ldk', name: 'LDK', org: null, repo: null, repos: [] })
 })
 
 test('items get ids, urls and archive flags; nextId covers the archive', () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceItem, advanceLabel } from '../.vitepress/theme/actions.js'
+import { advanceItem, advanceLabel, setItemStatus } from '../.vitepress/theme/actions.js'
 import { parseItemFile, renderItemFile, today } from '../.vitepress/theme/itemFile.js'
 import { baseFields, decodePut, fakeRepo, fileFor, gh, itemFor } from './helpers.js'
 
@@ -71,6 +71,36 @@ for (const status of ['done', 'cancelled']) {
     assert.equal(result.commitUrl, 'C2')
   })
 }
+
+test('setItemStatus jumps straight to any status', async () => {
+  const calls = fakeRepo(renderItemFile(baseFields, 'keep me'))
+  const result = await setItemStatus(gh, itemFor(baseFields), 'done')
+
+  const put = decodePut(calls)
+  const written = parseItemFile(put.text)
+  assert.match(put.message, /^Move item 7 to done: /)
+  assert.equal(written.fields.status, 'done')
+  assert.equal(written.fields.completed, today())
+  assert.equal(written.fields.activated, null)
+  assert.equal(written.description, 'keep me')
+  assert.equal(result.item.status, 'done')
+  assert.equal(result.text, 'Moved item 7 to done.')
+})
+
+test('setItemStatus can move an item back, keeping its dates', async () => {
+  const fields = { ...baseFields, status: 'done', activated: '2026-11-02', completed: '2026-11-04' }
+  const calls = fakeRepo(renderItemFile(fields, ''))
+  await setItemStatus(gh, itemFor(fields), 'todo')
+  const written = parseItemFile(decodePut(calls).text).fields
+  assert.equal(written.status, 'todo')
+  assert.equal(written.completed, '2026-11-04')
+})
+
+test('setItemStatus stops without committing when GitHub has a different status', async () => {
+  const calls = fakeRepo(fileFor({ status: 'queued' }))
+  await assert.rejects(setItemStatus(gh, itemFor(baseFields), 'done'), /is queued on GitHub but todo here/)
+  assert.equal(calls.filter((c) => c.method !== 'GET').length, 0)
+})
 
 test('advancing stops without committing when GitHub has a different status', async () => {
   const calls = fakeRepo(fileFor({ status: 'queued' }))

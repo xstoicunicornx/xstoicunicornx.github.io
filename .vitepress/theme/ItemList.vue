@@ -3,7 +3,9 @@ import { ref } from 'vue'
 import { useData, useRouter, withBase } from 'vitepress'
 import { data } from './content.data.js'
 import { relevantDate, sortItems } from './items.js'
-import { advanceItem, advanceLabel } from './actions.js'
+import { STATUSES, STATUS_LABELS } from './constants.js'
+import { advanceItem, advanceLabel, setItemStatus } from './actions.js'
+import { repoLabel } from './repos.js'
 import { GitHubError, token } from './github.js'
 import { openEdit, openToken } from './dialogs.js'
 import { recordChange } from './localChanges.js'
@@ -17,7 +19,7 @@ const props = defineProps({
 
 const { site } = useData()
 const router = useRouter()
-const projectNames = Object.fromEntries(data.projects.map((p) => [p.slug, p.name]))
+const projects = Object.fromEntries(data.projects.map((p) => [p.slug, p]))
 const busy = ref(new Set())
 
 // Clicking anywhere on a row opens the item page, except on its own links
@@ -25,6 +27,13 @@ const busy = ref(new Set())
 function openItem(item, event) {
   if (event.target.closest('a, button')) return
   router.go(withBase(item.url))
+}
+
+// The status menu resets to its blank placeholder after each pick.
+function pickStatus(item, event) {
+  const status = event.target.value
+  event.target.value = ''
+  if (status) run(item, (gh, current) => setItemStatus(gh, current, status))
 }
 
 async function run(item, action) {
@@ -59,7 +68,8 @@ async function run(item, action) {
       <div class="item-head">
         <a class="item-title" :href="withBase(item.url)">{{ item.title }}</a>
         <span class="item-meta">
-          <span v-if="showProject">{{ projectNames[item.project] }}</span>
+          <span v-if="showProject">{{ projects[item.project]?.name }}</span>
+          <span v-if="item.repo">{{ repoLabel(item.repo, projects[item.project]?.org) }}</span>
           <span>{{ item.type }}</span>
           <span>{{ relevantDate(item) }}</span>
         </span>
@@ -84,15 +94,40 @@ async function run(item, action) {
             </svg>
           </button>
 
-          <button
-            v-if="advanceLabel(item)"
-            type="button"
-            class="action-button"
-            :disabled="busy.has(item.id)"
-            @click="run(item, advanceItem)"
-          >
-            {{ advanceLabel(item) }}
-          </button>
+          <div v-if="advanceLabel(item)" class="split-button">
+            <button
+              type="button"
+              class="action-button"
+              :disabled="busy.has(item.id)"
+              @click="run(item, advanceItem)"
+            >
+              {{ advanceLabel(item) }}
+            </button>
+            <span class="status-menu">
+              <select
+                class="action-button"
+                title="Move to status"
+                aria-label="Move to status"
+                :disabled="busy.has(item.id)"
+                @change="pickStatus(item, $event)"
+              >
+                <option value="" selected disabled hidden></option>
+                <option v-for="s in STATUSES.filter((s) => s !== item.status)" :key="s" :value="s">
+                  {{ STATUS_LABELS[s] }}
+                </option>
+              </select>
+              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                <path
+                  d="M4 6l4 4 4-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+          </div>
         </div>
       </div>
 

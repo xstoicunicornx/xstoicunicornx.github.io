@@ -1,16 +1,15 @@
 import { load } from 'js-yaml'
 import { STATUS_DATE_FIELDS } from './constants.js'
+import { splitFrontmatter } from './frontmatter.js'
 
 // Item files are Markdown with YAML frontmatter. The build and the
 // browser both read and write them through these functions.
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/
-
 // Returns { fields, description }. Throws on malformed frontmatter or dates.
 export function parseItemFile(text) {
-  const match = text.match(FRONTMATTER)
-  if (!match) throw new Error('missing frontmatter')
-  const fm = load(match[1]) ?? {}
+  const { yaml, body } = splitFrontmatter(text)
+  if (yaml === null) throw new Error('missing frontmatter')
+  const fm = load(yaml) ?? {}
   const fields = {
     title: fm.title,
     project: fm.project,
@@ -19,14 +18,15 @@ export function parseItemFile(text) {
     links: fm.links ?? [],
     issue: fm.issue ?? null,
     pr: fm.pr ?? null,
-    // Files written by hand may not have a repo yet, so derive it.
-    repo: fm.repo ?? repoFromLinks(fm.pr ?? null, fm.issue ?? null),
+    // Files written by hand may not have a repo line, so derive it. An empty
+    // line means no repo was chosen and stays empty.
+    repo: 'repo' in fm ? fm.repo : repoFromLinks(fm.pr ?? null, fm.issue ?? null),
     created: toDate(fm.created, 'created'),
     activated: toDate(fm.activated, 'activated'),
     completed: toDate(fm.completed, 'completed'),
     cancelled: toDate(fm.cancelled, 'cancelled')
   }
-  return { fields, description: text.slice(match[0].length).trim() }
+  return { fields, description: body.trim() }
 }
 
 function toDate(value, field) {
@@ -95,6 +95,7 @@ export function fieldsToForm(fields, description) {
     status: fields.status,
     issue: fields.issue ?? '',
     pr: fields.pr ?? '',
+    repo: fields.repo ?? '',
     links: fields.links.join('\n'),
     description
   }
@@ -104,17 +105,15 @@ export function fieldsToForm(fields, description) {
 // date for the new status if it is not already set.
 export function formToFields(form, base, date) {
   const optional = (v) => v.trim() || null
-  const issue = optional(form.issue)
-  const pr = optional(form.pr)
   const fields = {
     ...base,
     title: form.title.trim(),
     project: form.project,
     type: form.type,
     links: form.links.split('\n').map((l) => l.trim()).filter(Boolean),
-    issue,
-    pr,
-    repo: repoFromLinks(pr, issue)
+    issue: optional(form.issue),
+    pr: optional(form.pr),
+    repo: optional(form.repo)
   }
   return form.status === base.status ? fields : withStatus(fields, form.status, date)
 }
