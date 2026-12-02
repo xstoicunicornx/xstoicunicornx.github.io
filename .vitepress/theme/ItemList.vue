@@ -22,10 +22,10 @@ const router = useRouter()
 const projects = Object.fromEntries(data.projects.map((p) => [p.slug, p]))
 const busy = ref(new Set())
 
-// Clicking anywhere on a row opens the item page, except on its own links
-// and buttons. The title link covers keyboard and middle-click.
+// Clicking anywhere on a row opens the item page, except on its own links,
+// buttons and status menu. The title link covers keyboard and middle-click.
 function openItem(item, event) {
-  if (event.target.closest('a, button')) return
+  if (event.target.closest('a, button, select')) return
   router.go(withBase(item.url))
 }
 

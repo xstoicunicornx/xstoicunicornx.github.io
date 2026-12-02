@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { data } from './content.data.js'
 import { useItems } from './localChanges.js'
 import { loadToken } from './github.js'
 import { openToken } from './dialogs.js'
+import { noteNavigation } from './navigation.js'
 import BackLink from './BackLink.vue'
 import Home from './Home.vue'
 import ProjectTitle from './ProjectTitle.vue'
@@ -23,6 +24,7 @@ const { site, frontmatter, page } = useData()
 const items = useItems()
 
 onMounted(loadToken)
+watch(() => page.value.relativePath, noteNavigation)
 
 const projectSlug = computed(() => page.value.relativePath.match(/^projects\/([^/]+)\.md$/)?.[1])
 
@@ -35,7 +37,9 @@ const item = computed(() => {
 
 const isHome = computed(() => frontmatter.value.layout === 'home')
 
-// Archived items are not listed on their project page, so they go back to the archive.
+// The item page's back button uses browser history. When that would leave
+// the site, it links to the project page, or to the archive for archived
+// items, which are not listed on their project page.
 const itemBack = computed(() => {
   if (!item.value) return null
   if (item.value.archived) return { href: '/archive', label: 'Archive' }
@@ -57,7 +61,7 @@ const currentProject = computed(() => projectSlug.value ?? item.value?.project ?
         <BackLink href="/" label="home" />
         <ProjectTitle :project="projectSlug" />
       </template>
-      <BackLink v-else-if="itemBack" :href="itemBack.href" :label="itemBack.label" />
+      <BackLink v-else-if="itemBack" :href="itemBack.href" :label="itemBack.label" browser-back />
       <NewItemButton :project="currentProject" />
     </header>
 
