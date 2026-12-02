@@ -129,13 +129,9 @@ a {
 .project {
   --chip: 1.65rem;
   position: relative;
-  /* The title and repo links wrap together like a line of text. Collapsed,
-     the card shows one row; the rest show while it is hovered or focused. */
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  max-height: calc(var(--chip) + 2rem + 2px);
-  overflow: hidden;
   padding: 1rem 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -145,7 +141,6 @@ a {
 
 .project:hover,
 .project:focus-within {
-  max-height: none;
   background: var(--surface-hover);
   border-color: var(--accent);
 }
@@ -168,10 +163,28 @@ a {
   border-radius: inherit;
 }
 
-/* The list's items join the card's row directly, so wrapped repos start at
-   the card's left edge rather than under the first repo. */
-.project-repos,
-.project-repos > li {
+/* Collapsed, the repo links are one row in a column beside the title. A zero
+   basis keeps the column on the title's line however many repos it holds. */
+.project-repos {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+  max-height: var(--chip);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+/* While the card is hovered or focused, the list's items join the card's row
+   directly, so the rest of the repos wrap under the title like text. The
+   first row stays the same. */
+.project:hover .project-repos,
+.project:hover .project-repos > li,
+.project:focus-within .project-repos,
+.project:focus-within .project-repos > li {
   display: contents;
 }
 
