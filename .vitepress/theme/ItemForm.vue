@@ -88,6 +88,13 @@ onBeforeUnmount(() => clearTimeout(timer))
         </select>
       </label>
       <label>
+        <span>Repo</span>
+        <select v-model="form.repo">
+          <option value="">None</option>
+          <option v-for="r in repoOptions" :key="r" :value="r">{{ r }}</option>
+        </select>
+      </label>
+      <label>
         <span>Status</span>
         <select v-model="form.status">
           <option v-for="s in STATUSES" :key="s" :value="s">{{ STATUS_LABELS[s] }}</option>
@@ -103,14 +110,6 @@ onBeforeUnmount(() => clearTimeout(timer))
     <label>
       <span>PR</span>
       <input v-model="form.pr" type="url" placeholder="https://" @input="onLinkInput('pr')" />
-    </label>
-
-    <label>
-      <span>Repo</span>
-      <select v-model="form.repo">
-        <option value="">None</option>
-        <option v-for="r in repoOptions" :key="r" :value="r">{{ r }}</option>
-      </select>
     </label>
 
     <label>
