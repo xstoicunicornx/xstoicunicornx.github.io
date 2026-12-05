@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue'
-import { useData, withBase } from 'vitepress'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
+import { useData, useRoute, withBase } from 'vitepress'
 import { data } from './content.data.js'
-import { useItems } from './localChanges.js'
+import { items, liveProblems, liveStatus, startLive } from './live.js'
 import { loadToken } from './github.js'
 import { openToken } from './dialogs.js'
 import { noteNavigation } from './navigation.js'
@@ -21,19 +21,39 @@ import TodoDialog from './TodoDialog.vue'
 import Toast from './Toast.vue'
 
 const { site, frontmatter, page } = useData()
-const items = useItems()
+const route = useRoute()
+const mounted = ref(false)
 
-onMounted(loadToken)
+onMounted(() => {
+  loadToken()
+  startLive(site.value.themeConfig)
+  mounted.value = true
+})
 watch(() => page.value.relativePath, noteNavigation)
 
 const projectSlug = computed(() => page.value.relativePath.match(/^projects\/([^/]+)\.md$/)?.[1])
 
-// Match the page to the built item by path, then show its latest local version.
-const item = computed(() => {
-  const url = '/' + page.value.relativePath.replace(/\.md$/, '')
-  const built = data.items.find((item) => item.url === url)
-  return built && items.value.find((item) => item.id === built.id)
+// The item id in the URL, from /items/12 or /items/archive/12. An item
+// newer than the last deploy has no built page, so GitHub Pages serves the
+// not-found page, which shows the item once it has been read from GitHub.
+const itemId = computed(() => {
+  const match = route.path.match(/\/items\/(?:archive\/)?([1-9]\d*)(?:\.html)?$/)
+  return match ? Number(match[1]) : null
 })
+
+const item = computed(() => (itemId.value === null ? null : items.value.find((item) => item.id === itemId.value) ?? null))
+
+// The description this page was built with, when this is the item's built page.
+const builtDescription = computed(() => {
+  if (page.value.isNotFound || !item.value) return null
+  const url = '/' + page.value.relativePath.replace(/\.md$/, '')
+  return data.items.find((built) => built.url === url && built.id === item.value.id)?.description ?? null
+})
+
+// The not-found page has its own title, so name the item instead.
+watchEffect(() => {
+  if (page.value.isNotFound && item.value) document.title = `${item.value.title} | ${site.value.title}`
+}, { flush: 'post' })
 
 const isHome = computed(() => frontmatter.value.layout === 'home')
 
@@ -66,14 +86,19 @@ const currentProject = computed(() => projectSlug.value ?? item.value?.project ?
     </header>
 
     <main>
-      <div v-if="page.isNotFound" class="not-found">
+      <ul v-if="liveProblems.length" class="form-errors">
+        <li v-for="problem in liveProblems" :key="problem">{{ problem }}</li>
+      </ul>
+
+      <ItemPage v-if="item" :item="item" :built-description="builtDescription" />
+      <p v-else-if="itemId !== null && (!mounted || liveStatus === 'loading')" class="empty">Loading from GitHub…</p>
+      <div v-else-if="page.isNotFound || itemId !== null" class="not-found">
         <h1>Not found</h1>
         <p><a :href="withBase('/')">Back home</a></p>
       </div>
       <Home v-else-if="frontmatter.layout === 'home'" />
       <ArchivePage v-else-if="frontmatter.layout === 'archive'" />
       <TodoPage v-else-if="frontmatter.layout === 'todo'" />
-      <ItemPage v-else-if="item" :item="item" />
       <template v-else>
         <ProjectRepos v-if="projectSlug" />
         <article class="prose">

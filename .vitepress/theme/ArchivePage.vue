@@ -1,9 +1,8 @@
 <script setup>
 import { computed } from 'vue'
-import { useItems } from './localChanges.js'
+import { items } from './live.js'
 import ItemList from './ItemList.vue'
 
-const items = useItems()
 const archived = computed(() => items.value.filter((item) => item.archived))
 </script>
 

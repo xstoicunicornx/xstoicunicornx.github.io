@@ -6,7 +6,7 @@ import { TYPES } from './constants.js'
 import { validateItem } from './validate.js'
 import { fieldsToForm, formToFields, parseItemFile, renderItemFile, today } from './itemFile.js'
 import { GitHubError, createItem, getFile, token, updateFile } from './github.js'
-import { recordChange } from './localChanges.js'
+import { applyCommit } from './live.js'
 import { itemDialog } from './dialogs.js'
 import { showToast } from './toast.js'
 import BaseDialog from './BaseDialog.vue'
@@ -58,7 +58,7 @@ watch([editItem, token], async ([item]) => {
   try {
     const { repo, branch } = site.value.themeConfig
     const file = await getFile(token.value, repo, branch, item.file)
-    if (!file) throw new GitHubError(`${item.file} is no longer on GitHub. Reload once the site rebuilds.`)
+    if (!file) throw new GitHubError(`${item.file} is no longer on GitHub. Reload to see the latest.`)
     const { fields, description } = parseItemFile(file.text)
     Object.assign(form, fieldsToForm(fields, description))
     base.value = fields
@@ -87,7 +87,7 @@ async function submit() {
         token.value, repo, branch, item.file, content, sha.value,
         `Edit item ${item.id}: ${fields.title}`
       ))
-      recordChange({ ...item, ...fields })
+      applyCommit({ [item.file]: content })
       text = `Saved item ${item.id}.`
     } else {
       let id
@@ -95,7 +95,8 @@ async function submit() {
         content,
         message: `Add item ${id}: ${fields.title}`
       })))
-      text = `Created item ${id}. It appears once the site rebuilds, usually within a couple of minutes.`
+      applyCommit({ [`items/${id}.md`]: content })
+      text = `Created item ${id}.`
     }
     showToast(text, commitUrl ? { link: { href: commitUrl, text: 'View commit' } } : {})
     itemDialog.value = null

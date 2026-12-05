@@ -8,7 +8,7 @@ import { advanceItem, advanceLabel, setItemStatus } from './actions.js'
 import { repoLabel } from './repos.js'
 import { GitHubError, token } from './github.js'
 import { openEdit, openToken } from './dialogs.js'
-import { recordChange } from './localChanges.js'
+import { applyCommit } from './live.js'
 import { showToast } from './toast.js'
 import ItemFields from './ItemFields.vue'
 
@@ -43,8 +43,8 @@ async function run(item, action) {
   }
   busy.value = new Set(busy.value).add(item.id)
   try {
-    const { text, commitUrl, item: changed } = await action({ token: token.value, ...site.value.themeConfig }, item)
-    recordChange(changed)
+    const { text, commitUrl, files } = await action({ token: token.value, ...site.value.themeConfig }, item)
+    applyCommit(files)
     showToast(text, commitUrl ? { link: { href: commitUrl, text: 'View commit' } } : {})
   } catch (err) {
     showToast(err instanceof GitHubError ? err.message : `Request failed: ${err.message}`, { error: true })

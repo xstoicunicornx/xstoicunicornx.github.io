@@ -32,7 +32,7 @@ for (const [from, to, dateField] of [
     if (dateField) assert.equal(written.fields[dateField], today())
     assert.equal(written.fields.title, baseFields.title)
     assert.equal(written.description, 'keep me')
-    assert.equal(result.item.status, to)
+    assert.deepEqual(result.files, { 'items/7.md': put.text })
     assert.equal(result.commitUrl, 'C')
   })
 }
@@ -65,9 +65,7 @@ for (const status of ['done', 'cancelled']) {
     assert.deepEqual(calls.find((c) => c.path === '/repos/o/r/git/commits').body.parents, ['HEAD'])
     assert.equal(calls.find((c) => c.method === 'PATCH').body.sha, 'NEWC')
     assert.equal(calls.filter((c) => c.method === 'PUT').length, 0)
-    assert.equal(result.item.archived, true)
-    assert.equal(result.item.file, 'items/archive/7.md')
-    assert.equal(result.item.url, '/items/archive/7')
+    assert.deepEqual(result.files, { 'items/7.md': null, 'items/archive/7.md': text })
     assert.equal(result.commitUrl, 'C2')
   })
 }
@@ -83,7 +81,7 @@ test('setItemStatus jumps straight to any status', async () => {
   assert.equal(written.fields.completed, today())
   assert.equal(written.fields.activated, null)
   assert.equal(written.description, 'keep me')
-  assert.equal(result.item.status, 'done')
+  assert.deepEqual(result.files, { 'items/7.md': put.text })
   assert.equal(result.text, 'Moved item 7 to done.')
 })
 

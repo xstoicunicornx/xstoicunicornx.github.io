@@ -1,12 +1,10 @@
 <script setup>
 import { computed } from 'vue'
 import { SECTION_ORDER, STATUS_LABELS } from './constants.js'
-import { useItems } from './localChanges.js'
+import { items } from './live.js'
 import ItemList from './ItemList.vue'
 
 const props = defineProps({ project: { type: String, required: true } })
-
-const items = useItems()
 
 const sections = computed(() => {
   const mine = items.value.filter((item) => !item.archived && item.project === props.project)

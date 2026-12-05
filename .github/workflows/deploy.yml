@@ -1,8 +1,14 @@
 name: Deploy
 
+# Commits that only change items or the todo list do not deploy. Pages
+# read those from GitHub when a token is set (see .vitepress/theme/live.js),
+# and check.yml validates them. The next deploy picks them up.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'items/**'
+      - 'todo.md'
   workflow_dispatch:
 
 permissions:

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useData } from 'vitepress'
 import { GitHubError, getFile, token, updateFile } from './github.js'
 import { TODO_FILE, appendTodoItem, todoBody, withTodoBody } from './todoFile.js'
-import { recordTodo } from './todo.js'
+import { applyCommit } from './live.js'
 import { todoDialog } from './dialogs.js'
 import { showToast } from './toast.js'
 import BaseDialog from './BaseDialog.vue'
@@ -59,12 +59,12 @@ async function save() {
     const current = adding.value ? await readTodo() : file.value
     const body = adding.value ? appendTodoItem(todoBody(current.text), text.value) : text.value.trim()
     const { repo, branch } = site.value.themeConfig
+    const content = withTodoBody(current.text, body)
     const { commitUrl } = await updateFile(
-      token.value, repo, branch, TODO_FILE,
-      withTodoBody(current.text, body), current.sha,
+      token.value, repo, branch, TODO_FILE, content, current.sha,
       adding.value ? `Add to todo list: ${text.value.trim()}` : 'Edit todo list'
     )
-    recordTodo(body)
+    applyCommit({ [TODO_FILE]: content })
     showToast(
       adding.value ? 'Added to the todo list.' : 'Saved the todo list.',
       commitUrl ? { link: { href: commitUrl, text: 'View commit' } } : {}

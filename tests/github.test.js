@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { GitHubError, createItem, getFile, getIssue, updateFile } from '../.vitepress/theme/github.js'
+import { GitHubError, createItem, getContentFiles, getFile, getIssue, updateFile } from '../.vitepress/theme/github.js'
 import { fakeGitHub, fakeRepo } from './helpers.js'
 
 const render = (id) => ({ content: 'x', message: `Add item ${id}` })
@@ -80,4 +80,45 @@ test('requests send the token only when there is one', async () => {
   await getIssue('', 'o/r', 1)
   assert.equal(headers[0].Authorization, 'Bearer tok')
   assert.equal('Authorization' in headers[1], false)
+})
+
+test('getContentFiles reads items, the archive and todo.md in one request', async () => {
+  const blob = (text) => ({ text, isTruncated: false })
+  const calls = fakeGitHub(() => [200, {
+    data: {
+      repository: {
+        items: {
+          entries: [
+            { name: '1.md', type: 'blob', object: blob('one') },
+            { name: 'archive', type: 'tree', object: {} },
+            { name: 'notes.txt', type: 'blob', object: blob('skip') }
+          ]
+        },
+        archive: { entries: [{ name: '2.md', type: 'blob', object: blob('two') }] },
+        todo: blob('todo')
+      }
+    }
+  }])
+  assert.deepEqual(await getContentFiles('t', 'o/r', 'main'), {
+    'items/1.md': 'one', 'items/archive/2.md': 'two', 'todo.md': 'todo'
+  })
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].path, '/graphql')
+  assert.deepEqual(calls[0].body.variables, {
+    owner: 'o', name: 'r', items: 'main:items', archive: 'main:items/archive', todo: 'main:todo.md'
+  })
+})
+
+test('getContentFiles handles missing folders and reports errors', async () => {
+  fakeGitHub(() => [200, { data: { repository: { items: null, archive: null, todo: null } } }])
+  assert.deepEqual(await getContentFiles('t', 'o/r', 'main'), {})
+
+  fakeGitHub(() => [200, { data: { repository: null }, errors: [{ message: 'nope' }] }])
+  await assert.rejects(getContentFiles('t', 'o/r', 'main'), /GitHub returned an error: nope/)
+
+  fakeGitHub(() => [401, {}])
+  await assert.rejects(getContentFiles('t', 'o/r', 'main'), /rejected the token/)
+
+  fakeGitHub(() => [200, { data: { repository: { items: null, archive: null, todo: { text: null } } } }])
+  await assert.rejects(getContentFiles('t', 'o/r', 'main'), /todo.md is too large or not text/)
 })

@@ -1,4 +1,4 @@
-// Commits from the browser through the GitHub REST API, using a
+// Reads and commits from the browser through the GitHub API, using a
 // fine-grained personal access token kept in this browser's localStorage.
 
 import { ref } from 'vue'
@@ -75,6 +75,49 @@ export async function getIssue(token, repo, number) {
 export async function checkRepoAccess(token, repo) {
   const { status, data } = await request(token, 'GET', `/repos/${repo}`)
   if (status !== 200) throw new GitHubError(explain(status, data))
+}
+
+// The files the site shows, read from the branch in one GraphQL request:
+// every file in items/ and items/archive/, and todo.md. Returns them as
+// { [path]: text }. GraphQL needs a token, even for a public repo.
+const CONTENT_QUERY = `
+  fragment files on Tree {
+    entries { name type object { ... on Blob { text isTruncated } } }
+  }
+  query ($owner: String!, $name: String!, $items: String!, $archive: String!, $todo: String!) {
+    repository(owner: $owner, name: $name) {
+      items: object(expression: $items) { ...files }
+      archive: object(expression: $archive) { ...files }
+      todo: object(expression: $todo) { ... on Blob { text isTruncated } }
+    }
+  }
+`
+
+export async function getContentFiles(token, repo, branch) {
+  const [owner, name] = repo.split('/')
+  const { status, data } = await request(token, 'POST', '/graphql', {
+    query: CONTENT_QUERY,
+    variables: { owner, name, items: `${branch}:items`, archive: `${branch}:items/archive`, todo: `${branch}:todo.md` }
+  })
+  if (status !== 200) throw new GitHubError(explain(status, data))
+  if (data.errors?.length) throw new GitHubError(`GitHub returned an error: ${data.errors[0].message}`)
+  const repository = data.data?.repository
+  if (!repository) throw new GitHubError(explain(404, data))
+
+  const files = {}
+  const add = (path, blob) => {
+    if (blob.text === null || blob.text === undefined || blob.isTruncated) {
+      throw new GitHubError(`${path} is too large or not text.`)
+    }
+    files[path] = blob.text
+  }
+  for (const [dir, tree] of [['items', repository.items], ['items/archive', repository.archive]]) {
+    for (const entry of tree?.entries ?? []) {
+      if (entry.type === 'blob' && entry.name.endsWith('.md')) add(`${dir}/${entry.name}`, entry.object)
+    }
+  }
+  if (repository.todo) add('todo.md', repository.todo)
+  return files
 }
 
 // Item numbers already used in a folder. A missing folder has none.

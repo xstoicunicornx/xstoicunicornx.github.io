@@ -9,19 +9,20 @@ export function advanceLabel(item) {
   return 'Archive'
 }
 
-// Each action commits to GitHub and returns { text, commitUrl, item },
-// where item is the changed item for the caller to show right away.
+// Each action commits to GitHub and returns { text, commitUrl, files },
+// where files maps each committed path to its new text, or null if
+// deleted, for the caller to show right away (see applyCommit in live.js).
 
 // Reads the item from GitHub and stops if it no longer matches what the page shows.
 async function readCurrent(gh, item) {
   const file = await getFile(gh.token, gh.repo, gh.branch, item.file)
   if (!file) {
-    throw new GitHubError(`${item.file} is no longer on GitHub. Reload once the site rebuilds.`)
+    throw new GitHubError(`${item.file} is no longer on GitHub. Reload to see the latest.`)
   }
   const parsed = parseItemFile(file.text)
   if (parsed.fields.status !== item.status) {
     throw new GitHubError(
-      `Item ${item.id} is ${parsed.fields.status} on GitHub but ${item.status} here. Reload once the site rebuilds.`
+      `Item ${item.id} is ${parsed.fields.status} on GitHub but ${item.status} here. Reload to see the latest.`
     )
   }
   return { ...file, ...parsed }
@@ -29,12 +30,12 @@ async function readCurrent(gh, item) {
 
 async function writeStatus(gh, item, current, status) {
   const fields = withStatus(current.fields, status, today())
+  const text = renderItemFile(fields, current.description)
   const result = await updateFile(
-    gh.token, gh.repo, gh.branch, item.file,
-    renderItemFile(fields, current.description), current.sha,
+    gh.token, gh.repo, gh.branch, item.file, text, current.sha,
     `Move item ${item.id} to ${status}: ${fields.title}`
   )
-  return { ...result, text: `Moved item ${item.id} to ${status}.`, item: { ...item, ...fields } }
+  return { ...result, text: `Moved item ${item.id} to ${status}.`, files: { [item.file]: text } }
 }
 
 // Moves the item straight to any status, skipping the ones in between.
@@ -55,6 +56,6 @@ export async function advanceItem(gh, item) {
   return {
     ...result,
     text: `Archived item ${item.id}.`,
-    item: { ...item, ...current.fields, archived: true, file: to, url: `/items/archive/${item.id}` }
+    files: { [item.file]: null, [to]: current.text }
   }
 }

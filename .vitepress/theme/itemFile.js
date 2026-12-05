@@ -1,6 +1,7 @@
 import { load } from 'js-yaml'
 import { STATUS_DATE_FIELDS } from './constants.js'
 import { splitFrontmatter } from './frontmatter.js'
+import { validateItem } from './validate.js'
 
 // Item files are Markdown with YAML frontmatter. The build and the
 // browser both read and write them through these functions.
@@ -27,6 +28,51 @@ export function parseItemFile(text) {
     cancelled: toDate(fm.cancelled, 'cancelled')
   }
   return { fields, description: body.trim() }
+}
+
+// Turns item files into items. `files` is a list of { path, text } with
+// paths like items/3.md or items/archive/3.md. The build fails on any
+// error; the browser leaves out the bad files and lists the errors.
+export function itemsFromFiles(files, projectSlugs) {
+  const items = []
+  const errors = []
+  const seen = new Map()
+  for (const { path, text } of files) {
+    let item
+    try {
+      item = itemFromFile(path, text, projectSlugs)
+    } catch (err) {
+      errors.push(`${path}: ${err.message}`)
+      continue
+    }
+    if (seen.has(item.id)) {
+      errors.push(`Item id ${item.id} is used by both ${seen.get(item.id)} and ${path}`)
+      continue
+    }
+    seen.set(item.id, path)
+    items.push(item)
+  }
+  return { items, errors }
+}
+
+function itemFromFile(path, text, projectSlugs) {
+  const match = path.match(/^items\/(?:(archive)\/)?([^/]+)\.md$/)
+  if (!match) throw new Error('not an item file')
+  if (!/^[1-9]\d*$/.test(match[2])) throw new Error('filename must be a number, like 12.md')
+
+  const { fields, description } = parseItemFile(text)
+  const item = {
+    id: Number(match[2]),
+    file: path,
+    url: match[1] ? `/items/archive/${match[2]}` : `/items/${match[2]}`,
+    archived: Boolean(match[1]),
+    ...fields,
+    description
+  }
+
+  const errors = validateItem(item, projectSlugs)
+  if (errors.length) throw new Error(errors.join('; '))
+  return item
 }
 
 function toDate(value, field) {

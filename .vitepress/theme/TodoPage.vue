@@ -1,9 +1,8 @@
 <script setup>
 import { data } from './todo.data.js'
-import { useSavedTodo } from './todo.js'
+import { todo } from './live.js'
 import { openTodo } from './dialogs.js'
-
-const saved = useSavedTodo()
+import LiveMarkdown from './LiveMarkdown.vue'
 </script>
 
 <template>
@@ -16,14 +15,12 @@ const saved = useSavedTodo()
       </div>
     </div>
 
-    <template v-if="saved !== null">
-      <p class="empty">Your saved list, shown as plain text until the site rebuilds.</p>
-      <p v-if="!saved" class="empty">Nothing to do.</p>
-      <pre v-else class="todo-text">{{ saved }}</pre>
-    </template>
-    <p v-else-if="!data.body" class="empty">Nothing to do.</p>
+    <p v-if="!todo" class="empty">Nothing to do.</p>
+    <!-- The built page renders the list as of the last deploy; a newer one
+         from GitHub is rendered in the browser. -->
     <div v-else class="prose">
-      <Content />
+      <Content v-if="todo === data.body" />
+      <LiveMarkdown v-else :source="todo" />
     </div>
   </section>
 </template>

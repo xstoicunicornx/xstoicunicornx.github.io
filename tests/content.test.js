@@ -42,22 +42,18 @@ test('projects get org and repos from their page', () => {
   assert.deepEqual(ldk, { slug: 'ldk', name: 'LDK', org: null, repo: null, repos: [] })
 })
 
-test('items get ids, urls and archive flags; nextId covers the archive', () => {
-  const { items, nextId } = load({
-    'items/2.md': fileFor({}),
+test('items get ids, urls, archive flags and descriptions', () => {
+  const { items } = load({
+    'items/2.md': fileFor({}, 'Some text.'),
     'items/archive/5.md': fileFor({ status: 'done', completed: '2026-11-04' })
   })
   const byId = Object.fromEntries(items.map((i) => [i.id, i]))
   assert.equal(byId[2].url, '/items/2')
   assert.equal(byId[2].archived, false)
+  assert.equal(byId[2].description, 'Some text.')
   assert.equal(byId[5].url, '/items/archive/5')
   assert.equal(byId[5].file, 'items/archive/5.md')
   assert.equal(byId[5].archived, true)
-  assert.equal(nextId, 6)
-})
-
-test('nextId is 1 with no items', () => {
-  assert.equal(load({}).nextId, 1)
 })
 
 test('the build fails on invalid items, naming the file', () => {

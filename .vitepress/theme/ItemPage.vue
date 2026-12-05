@@ -1,8 +1,15 @@
 <script setup>
 import { openEdit } from './dialogs.js'
 import ItemFields from './ItemFields.vue'
+import LiveMarkdown from './LiveMarkdown.vue'
 
-defineProps({ item: { type: Object, required: true } })
+// `builtDescription` is the description this page was built with, or null
+// when the item has no built page (it is newer than the last deploy). The
+// built page renders it; a newer one from GitHub is rendered in the browser.
+defineProps({
+  item: { type: Object, required: true },
+  builtDescription: { type: String, default: null }
+})
 </script>
 
 <template>
@@ -15,7 +22,8 @@ defineProps({ item: { type: Object, required: true } })
     </div>
     <ItemFields :item="item" />
     <div class="prose">
-      <Content />
+      <Content v-if="item.description === builtDescription" />
+      <LiveMarkdown v-else :source="item.description" />
     </div>
   </article>
 </template>

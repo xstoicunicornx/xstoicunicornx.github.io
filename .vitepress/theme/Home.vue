@@ -2,12 +2,11 @@
 import { computed } from 'vue'
 import { withBase } from 'vitepress'
 import { data } from './content.data.js'
-import { useItems } from './localChanges.js'
+import { items } from './live.js'
 import { repoLinks } from './repos.js'
 import { REPO_ICON } from './octicons.js'
 import ItemList from './ItemList.vue'
 
-const items = useItems()
 const active = computed(() => items.value.filter((item) => !item.archived && item.status === 'active'))
 </script>
 

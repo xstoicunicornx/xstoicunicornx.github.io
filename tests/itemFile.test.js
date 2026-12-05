@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  fieldsToForm, formToFields, parseItemFile, renderItemFile, repoFromLinks, repoFromUrl, withStatus
+  fieldsToForm, formToFields, itemsFromFiles, parseItemFile, renderItemFile, repoFromLinks, repoFromUrl, withStatus
 } from '../.vitepress/theme/itemFile.js'
 import { validateItem } from '../.vitepress/theme/validate.js'
-import { baseFields } from './helpers.js'
+import { baseFields, fileFor } from './helpers.js'
 
 test('render and parse round trip, including quotes, colons and unicode', () => {
   const fields = {
@@ -107,4 +107,24 @@ test('validateItem', () => {
   assert.match(errors({ status: 'active' })[0], /activated is required/)
   assert.match(errors({ status: 'done' })[0], /completed is required/)
   assert.match(errors({ status: 'cancelled' })[0], /cancelled is required/)
+})
+
+test('itemsFromFiles skips bad files and reports each one', () => {
+  const { items, errors } = itemsFromFiles(
+    [
+      { path: 'items/1.md', text: fileFor({}, 'Body.') },
+      { path: 'items/2.md', text: fileFor({ project: 'nope' }) },
+      { path: 'items/x.md', text: fileFor({}) },
+      { path: 'items/3.md', text: 'no frontmatter' },
+      { path: 'items/archive/1.md', text: fileFor({}) }
+    ],
+    ['payjoin']
+  )
+  assert.deepEqual(items.map((i) => [i.id, i.file, i.description]), [[1, 'items/1.md', 'Body.']])
+  assert.deepEqual(errors, [
+    'items/2.md: unknown project "nope"',
+    'items/x.md: filename must be a number, like 12.md',
+    'items/3.md: missing frontmatter',
+    'Item id 1 is used by both items/1.md and items/archive/1.md'
+  ])
 })

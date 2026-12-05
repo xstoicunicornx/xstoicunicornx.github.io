@@ -1,0 +1,26 @@
+name: Check
+
+# Validates commits that change items or the todo list, which do not deploy
+# (see deploy.yml). The build fails on an invalid item file.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'items/**'
+      - 'todo.md'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
