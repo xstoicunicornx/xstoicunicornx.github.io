@@ -24,6 +24,13 @@ const repoOptions = computed(() => {
   return props.form.repo && !repos.includes(props.form.repo) ? [props.form.repo, ...repos] : repos
 })
 
+// Options show just the repo name, unless two options share a name.
+function repoOptionLabel(repo) {
+  const name = repo.split('/')[1]
+  const shared = repoOptions.value.filter((r) => r.split('/')[1] === name).length > 1
+  return shared ? repo : name
+}
+
 // Picking a project fills in its main repo. Pasting a PR or issue URL fills
 // in the repo, the project that repo belongs to, and the title if it is
 // blank. All of these can then be changed by hand. They run on input only,
@@ -91,7 +98,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         <span>Repo</span>
         <select v-model="form.repo">
           <option value="">None</option>
-          <option v-for="r in repoOptions" :key="r" :value="r">{{ r }}</option>
+          <option v-for="r in repoOptions" :key="r" :value="r">{{ repoOptionLabel(r) }}</option>
         </select>
       </label>
       <label>
