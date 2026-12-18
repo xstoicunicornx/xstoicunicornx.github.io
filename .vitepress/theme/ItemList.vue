@@ -6,10 +6,8 @@ import { relevantDate, sortItems } from './items.js'
 import { STATUSES, STATUS_LABELS } from './constants.js'
 import { advanceItem, advanceLabel, setItemStatus } from './actions.js'
 import { repoLabel } from './repos.js'
-import { GitHubError, token } from './github.js'
-import { openEdit, openToken } from './dialogs.js'
-import { applyCommit } from './live.js'
-import { showToast } from './toast.js'
+import { openEdit } from './dialogs.js'
+import { runAction } from './runAction.js'
 import ItemFields from './ItemFields.vue'
 
 const props = defineProps({
@@ -37,17 +35,9 @@ function pickStatus(item, event) {
 }
 
 async function run(item, action) {
-  if (!token.value) {
-    showToast('No GitHub token is set.', { error: true, link: { action: openToken, text: 'Set a token' } })
-    return
-  }
   busy.value = new Set(busy.value).add(item.id)
   try {
-    const { text, commitUrl, files } = await action({ token: token.value, ...site.value.themeConfig }, item)
-    applyCommit(files)
-    showToast(text, commitUrl ? { link: { href: commitUrl, text: 'View commit' } } : {})
-  } catch (err) {
-    showToast(err instanceof GitHubError ? err.message : `Request failed: ${err.message}`, { error: true })
+    await runAction(site.value.themeConfig, item, action)
   } finally {
     const next = new Set(busy.value)
     next.delete(item.id)

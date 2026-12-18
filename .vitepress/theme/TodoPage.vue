@@ -2,7 +2,7 @@
 import { data } from './todo.data.js'
 import { todo } from './live.js'
 import { openTodo } from './dialogs.js'
-import LiveMarkdown from './LiveMarkdown.vue'
+import MarkdownView from './MarkdownView.vue'
 </script>
 
 <template>
@@ -16,11 +16,12 @@ import LiveMarkdown from './LiveMarkdown.vue'
     </div>
 
     <p v-if="!todo" class="empty">Nothing to do.</p>
-    <!-- The built page renders the list as of the last deploy; a newer one
-         from GitHub is rendered in the browser. -->
+    <!-- The built page shows the list as of the last deploy until the
+         list renders in the browser. -->
     <div v-else class="prose">
-      <Content v-if="todo === data.body" />
-      <LiveMarkdown v-else :source="todo" />
+      <MarkdownView :source="todo">
+        <Content v-if="todo === data.body" />
+      </MarkdownView>
     </div>
   </section>
 </template>

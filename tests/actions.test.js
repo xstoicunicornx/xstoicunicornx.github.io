@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceItem, advanceLabel, setItemStatus } from '../.vitepress/theme/actions.js'
+import { advanceItem, advanceLabel, setItemStatus, setTaskChecked } from '../.vitepress/theme/actions.js'
 import { parseItemFile, renderItemFile, today } from '../.vitepress/theme/itemFile.js'
 import { baseFields, decodePut, fakeRepo, fileFor, gh, itemFor } from './helpers.js'
 
@@ -120,4 +120,40 @@ test('archiving reports a repo that moved on mid-commit', async () => {
     opts.method === 'PATCH' ? { status: 422, json: async () => ({}) } : route(url, opts)
   await assert.rejects(advanceItem(gh, itemFor(fields)), /repo changed while archiving/)
   assert.ok(calls.length > 0)
+})
+
+test('setTaskChecked commits the toggled task and keeps the rest', async () => {
+  const description = 'notes\n\n- [ ] a\n- [x] b'
+  const fields = { ...baseFields, links: ['https://x.example'] }
+  const calls = fakeRepo(renderItemFile(fields, description))
+  const result = await setTaskChecked(gh, { ...itemFor(fields), description }, 2, true)
+
+  const put = decodePut(calls)
+  const written = parseItemFile(put.text)
+  assert.equal(put.sha, 'S1')
+  assert.match(put.message, /^Check a task in item 7: /)
+  assert.equal(written.description, 'notes\n\n- [x] a\n- [x] b')
+  assert.deepEqual(written.fields, fields)
+  assert.deepEqual(result.files, { 'items/7.md': put.text })
+  assert.equal(result.text, 'Checked a task in item 7.')
+
+  const again = fakeRepo(renderItemFile(fields, description))
+  await setTaskChecked(gh, { ...itemFor(fields), description }, 3, false)
+  assert.match(decodePut(again).message, /^Uncheck a task in item 7: /)
+  assert.equal(parseItemFile(decodePut(again).text).description, 'notes\n\n- [ ] a\n- [ ] b')
+})
+
+test('setTaskChecked stops without committing when the description changed on GitHub', async () => {
+  const calls = fakeRepo(fileFor({}, '- [ ] a\n- [ ] new'))
+  await assert.rejects(
+    setTaskChecked(gh, { ...itemFor(baseFields), description: '- [ ] a' }, 0, true),
+    /has changed on GitHub/
+  )
+  assert.equal(calls.filter((c) => c.method !== 'GET').length, 0)
+})
+
+test('setTaskChecked stops when the line is not a task', async () => {
+  const calls = fakeRepo(fileFor({}, 'text'))
+  await assert.rejects(setTaskChecked(gh, { ...itemFor(baseFields), description: 'text' }, 0, true), /is not a task/)
+  assert.equal(calls.filter((c) => c.method !== 'GET').length, 0)
 })

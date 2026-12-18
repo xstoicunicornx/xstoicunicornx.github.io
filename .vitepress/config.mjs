@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { validateProjectPage } from './theme/validate.js'
+import { taskLists } from './theme/tasks.js'
 
 export default defineConfig({
   title: 'xstoicunicornx',
@@ -9,6 +10,11 @@ export default defineConfig({
   appearance: false,
   srcExclude: ['README.md'],
   head: [['meta', { name: 'theme-color', content: '#0a1530' }]],
+  // Built pages show task list checkboxes too, so they match the Markdown
+  // rendered in the browser (see MarkdownView).
+  markdown: {
+    config: (md) => md.use(taskLists)
+  },
   // Fail the build on a project page with bad repo frontmatter, and use the
   // project's name from data/projects/<name>.json as the page title.
   transformPageData(pageData, { siteConfig }) {

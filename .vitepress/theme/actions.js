@@ -1,6 +1,7 @@
 import { NEXT_STATUS, STATUS_LABELS } from './constants.js'
 import { getFile, moveFile, updateFile, GitHubError } from './github.js'
 import { parseItemFile, renderItemFile, today, withStatus } from './itemFile.js'
+import { toggleTaskLine } from './tasks.js'
 
 // Label for the advance button, or null when there is nothing to advance to.
 export function advanceLabel(item) {
@@ -58,4 +59,23 @@ export async function advanceItem(gh, item) {
     text: `Archived item ${item.id}.`,
     files: { [item.file]: null, [to]: current.text }
   }
+}
+
+// Checks or unchecks the task on `line` of the item's description. Stops if
+// the description on GitHub differs from the page's, since the line number
+// comes from the page's copy.
+export async function setTaskChecked(gh, item, line, checked) {
+  const current = await readCurrent(gh, item)
+  if (current.description !== item.description) {
+    throw new GitHubError(`Item ${item.id} has changed on GitHub. Reload to see the latest.`)
+  }
+  const description = toggleTaskLine(current.description, line, checked)
+  if (description === null) throw new GitHubError(`Line ${line + 1} of item ${item.id} is not a task.`)
+  const text = renderItemFile(current.fields, description)
+  const verb = checked ? 'Check' : 'Uncheck'
+  const result = await updateFile(
+    gh.token, gh.repo, gh.branch, item.file, text, current.sha,
+    `${verb} a task in item ${item.id}: ${current.fields.title}`
+  )
+  return { ...result, text: `${verb}ed a task in item ${item.id}.`, files: { [item.file]: text } }
 }

@@ -1,15 +1,32 @@
 <script setup>
+import { ref } from 'vue'
+import { useData } from 'vitepress'
 import { openEdit } from './dialogs.js'
+import { setTaskChecked } from './actions.js'
+import { runAction } from './runAction.js'
 import ItemFields from './ItemFields.vue'
-import LiveMarkdown from './LiveMarkdown.vue'
+import MarkdownView from './MarkdownView.vue'
 
 // `builtDescription` is the description this page was built with, or null
 // when the item has no built page (it is newer than the last deploy). The
-// built page renders it; a newer one from GitHub is rendered in the browser.
-defineProps({
+// built page shows until the description renders in the browser.
+const props = defineProps({
   item: { type: Object, required: true },
   builtDescription: { type: String, default: null }
 })
+
+const { site } = useData()
+const saving = ref(false)
+
+// Clicking a task's checkbox commits the change; it shows once committed.
+async function toggleTask(line, checked) {
+  saving.value = true
+  try {
+    await runAction(site.value.themeConfig, props.item, (gh, item) => setTaskChecked(gh, item, line, checked))
+  } finally {
+    saving.value = false
+  }
+}
 </script>
 
 <template>
@@ -22,8 +39,9 @@ defineProps({
     </div>
     <ItemFields :item="item" />
     <div class="prose">
-      <Content v-if="item.description === builtDescription" />
-      <LiveMarkdown v-else :source="item.description" />
+      <MarkdownView :source="item.description" :on-toggle="toggleTask" :disabled="saving">
+        <Content v-if="item.description === builtDescription" />
+      </MarkdownView>
     </div>
   </article>
 </template>

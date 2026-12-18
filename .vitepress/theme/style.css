@@ -812,6 +812,25 @@ a {
   font-size: 0.85em;
 }
 
+/* Task lists, laid out like GitHub's: the checkbox replaces the bullet. */
+
+.prose .task-list-item {
+  list-style: none;
+}
+
+.task-list-checkbox {
+  margin: 0 0.35em 0.2em -1.4em;
+  vertical-align: middle;
+}
+
+.prose .gh-ref {
+  text-decoration: none;
+}
+
+.prose .gh-ref:hover {
+  text-decoration: underline;
+}
+
 /* A page title with buttons on its right, on the todo and item pages.
    Baseline alignment keeps the buttons on the first line of a long title. */
 
